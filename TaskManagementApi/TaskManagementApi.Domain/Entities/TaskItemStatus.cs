@@ -6,7 +6,8 @@ namespace TaskManagementApi.Domain.Entities
     [JsonConverter(typeof(JsonStringEnumConverter))]
     public enum TaskItemStatus
     {
-        Pending,
+        New,
+        Blocked,
         InProgress,
         Completed
     }

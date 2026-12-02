@@ -10,9 +10,12 @@ namespace TaskManagementApi.Application.Services
 
         private readonly ITaskRepository _repo;
 
-        public TaskService(ITaskRepository repo)
+        private TimeProvider _timeProvider;
+
+        public TaskService(ITaskRepository repo, TimeProvider timeProvider)
         {
             _repo = repo;
+            _timeProvider = timeProvider;
         }
 
         //Helper for 
@@ -72,7 +75,6 @@ namespace TaskManagementApi.Application.Services
             task.Title = taskItem.Title;
             task.Priority = taskItem.Priority;
             task.DueDate = taskItem.DueDate!.Value;
-            task.Status = taskItem.Status;
             task.ProjectId = taskItem.ProjectId;
 
             await _repo.SaveChangesAsync();
@@ -88,7 +90,6 @@ namespace TaskManagementApi.Application.Services
                 Description = createTask.Description,
                 Priority = createTask.Priority,
                 DueDate = createTask.DueDate!.Value,
-                Status = createTask.Status,
                 ProjectId = createTask.ProjectId,
             };
             
@@ -128,6 +129,22 @@ namespace TaskManagementApi.Application.Services
             return ToResponse(task);
         }
 
+        public async Task<TaskResponseDto?> ChangeTaskStatus(int taskId, TaskItemStatus newStatus)
+        {
+            var task = await _repo.GetByIdForUpdateAsync(taskId);
+
+            if (task == null)
+                return null;
+
+            if (!task.CanTransitionTo(newStatus))
+                throw new InvalidStatusException($"cannot change {task.Status} to {newStatus}");
+
+            task.ChangeStatus(newStatus, _timeProvider.GetUtcNow());
+
+            await _repo.SaveChangesAsync();
+            return ToResponse(task);
+        }
+
         //this returns TaskResponseDto for our responses on client's side
         private static TaskResponseDto ToResponse(TaskItem task) => new TaskResponseDto
         {
@@ -137,6 +154,7 @@ namespace TaskManagementApi.Application.Services
             Priority = task.Priority,
             DueDate = task.DueDate,
             Status = task.Status,
+            CompletedAt = task.CompletedAt,
             ProjectId = task.ProjectId,
             AssigneeId = task.AssigneeId
         };
